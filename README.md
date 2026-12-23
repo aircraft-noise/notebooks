@@ -6,7 +6,7 @@ The libraries they call do the work. A notebook here implements none of it; it a
 
 ## Read it in a browser
 
-**[aircraft-noise.github.io/notebooks](https://aircraft-noise.github.io/notebooks/)** serves the rendered notebook, no checkout and no data needed.
+**[aircraft-noise.org/notebooks](https://aircraft-noise.org/notebooks/)** serves the rendered notebook, no checkout and no data needed.
 
 That page is a committed artifact under `docs/`, re-rendered by hand, because rendering reads gigabytes of cycle files that no CI runner has. It carries the date it was rendered.
 
