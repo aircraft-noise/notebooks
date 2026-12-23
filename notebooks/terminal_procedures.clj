@@ -45,8 +45,8 @@ td, th { color: #16191c; }
 (kind/image (javax.imageio.ImageIO/read (java.io.File. "doc/bdega4-chart.png")))
 
 ;; Everything this notebook computes is on it. Four named routes in from
-;; `AMAKR`, `LEGGS`, `MLBEC` and `MRRLO` converge at `BGGLO` and run as one
-;; down through `LOZIT`, `BDEGA` and `CORKK` to `BRIXX`. Beside `LOZIT` are two
+;; `AMAKR`, `LEGGS`, `MLBEC` and `MRRLO` converge at `BGGLO` and share one
+;; path down through `LOZIT`, `BDEGA` and `CORKK` to `BRIXX`. Beside `LOZIT` are two
 ;; numbers, `16000` over `14000`, which is a block to stay between. Beside
 ;; `MLBEC` is `FL290`, a flight level rather than a height above sea level.
 ;; Beside `BDEGA` is `13000` with a bar under it, meaning at or below.
@@ -122,9 +122,34 @@ td, th { color: #16191c; }
 
 (vec (sort (a424/waypoints g)))
 
-;; Drawn, which is the shape the table above describes:
+;; Drawn, with each arrow labelled by the transitions that produce it. The
+;; four named routes come down their own fixes, carry all four names on the
+;; one edge out of `BGGLO` where they converge, and the two runway
+;; transitions share the arrows from `BDEGA` to `BRIXX`. The one bare arrow,
+;; `LOZIT` to `BDEGA`, belongs to no named transition.
+;;
+;; `edge-transitions` answers `nil` for a pair that is not an edge and a set
+;; for one that is, and that set can contain `nil`: an edge whose transition
+;; identifier is blank. Dropping the nils and drawing nothing when none
+;; remains is what keeps that arrow bare rather than labelled with an empty
+;; string.
 
-(kind/graphviz (lio/dot-str g))
+(defn edge-label
+  [from to]
+  (when-let [ts (seq (remove nil? (a424/edge-transitions g from to)))]
+    (str/join "," (sort ts))))
+
+;; DRAWN FROM A PLAIN DIGRAPH OF THE SAME EDGES, not from `g` itself, and the
+;; reason is a rendering trap rather than a modelling one. `g` carries the
+;; transitions as an edge attribute, `loom.io/dot-str` writes every attribute
+;; it finds, and a Clojure set prints with quotes that DOT then escapes. This
+;; page hands the result to a browser inside a JavaScript template literal,
+;; which unescapes them again, so the graph silently fails to draw while the
+;; same string rendered by the `dot` binary is fine. Labels come from the
+;; function above, which reads `g`, so nothing is lost by drawing the copy.
+
+(kind/graphviz
+ (lio/dot-str (apply lg/digraph (lg/edges g)) {:edge-label edge-label}))
 
 ;; A node carries what a fix has, and none of it differs by route:
 

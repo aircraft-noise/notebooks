@@ -69,7 +69,7 @@ body { line-height: 1.6; }
 h1, h2, h3 { color: #0d0f11; margin-top: 2.2rem; }
 table { font-size: 0.97em; }
 td, th { color: #16191c; }
-</style></div><div style="margin:15px;"><div><h1 id="terminal-procedures">Terminal procedures</h1><p>A <strong>procedure</strong> is a published route into or out of an airport: a <strong>SID</strong> departs, a <strong>STAR</strong> arrives, an <strong>approach</strong> lands. Each is a sequence of <strong>legs</strong>, and a leg names a <strong>fix</strong>, which is a named point in space.</p><p>THE FAA REPUBLISHES ALL OF IT EVERY 28 DAYS, and procedures are added, withdrawn and renumbered between one publication and the next. So every question here takes a <strong>date</strong>, and the answer is what was valid that day.</p><h2 id="what-the-data-is-a-copy-of">What the data is a copy of</h2><p>This is the chart a pilot flies: the BDEGA FOUR arrival into San Francisco, as the FAA publishes it.</p></div></div><div style="margin:15px;"><div class="clay-image"><p><img alt="" src="terminal_procedures_files/image0.png"></p></div></div><div style="margin:15px;"><div><p>Everything this notebook computes is on it. Four named routes in from <code>AMAKR</code>, <code>LEGGS</code>, <code>MLBEC</code> and <code>MRRLO</code> converge at <code>BGGLO</code> and run as one down through <code>LOZIT</code>, <code>BDEGA</code> and <code>CORKK</code> to <code>BRIXX</code>. Beside <code>LOZIT</code> are two numbers, <code>16000</code> over <code>14000</code>, which is a block to stay between. Beside <code>MLBEC</code> is <code>FL290</code>, a flight level rather than a height above sea level. Beside <code>BDEGA</code> is <code>13000</code> with a bar under it, meaning at or below.</p><p>CIFP is that chart as data, one line per leg. The questions below are the ones the picture answers at a glance and a database does not.</p><h2 id="two-sources,-one-question">Two sources, one question</h2><p><code>$AN_CONFIG</code> names an EDN file. The libraries read no configuration at all: <code>cifp-source</code> takes a root path or a db-spec and <code>procedures</code> takes a source, so knowing where the data is is the caller's job. Here that is <code>[:cifp :release-basedir]</code>, and <code>[:cifp :db-spec]</code> is the host carrying the <code>cifp</code> schema, which is not the host the top-level <code>:db-spec</code> names.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(def context
+</style></div><div style="margin:15px;"><div><h1 id="terminal-procedures">Terminal procedures</h1><p>A <strong>procedure</strong> is a published route into or out of an airport: a <strong>SID</strong> departs, a <strong>STAR</strong> arrives, an <strong>approach</strong> lands. Each is a sequence of <strong>legs</strong>, and a leg names a <strong>fix</strong>, which is a named point in space.</p><p>THE FAA REPUBLISHES ALL OF IT EVERY 28 DAYS, and procedures are added, withdrawn and renumbered between one publication and the next. So every question here takes a <strong>date</strong>, and the answer is what was valid that day.</p><h2 id="what-the-data-is-a-copy-of">What the data is a copy of</h2><p>This is the chart a pilot flies: the BDEGA FOUR arrival into San Francisco, as the FAA publishes it.</p></div></div><div style="margin:15px;"><div class="clay-image"><p><img alt="" src="terminal_procedures_files/image0.png"></p></div></div><div style="margin:15px;"><div><p>Everything this notebook computes is on it. Four named routes in from <code>AMAKR</code>, <code>LEGGS</code>, <code>MLBEC</code> and <code>MRRLO</code> converge at <code>BGGLO</code> and share one path down through <code>LOZIT</code>, <code>BDEGA</code> and <code>CORKK</code> to <code>BRIXX</code>. Beside <code>LOZIT</code> are two numbers, <code>16000</code> over <code>14000</code>, which is a block to stay between. Beside <code>MLBEC</code> is <code>FL290</code>, a flight level rather than a height above sea level. Beside <code>BDEGA</code> is <code>13000</code> with a bar under it, meaning at or below.</p><p>CIFP is that chart as data, one line per leg. The questions below are the ones the picture answers at a glance and a database does not.</p><h2 id="two-sources,-one-question">Two sources, one question</h2><p><code>$AN_CONFIG</code> names an EDN file. The libraries read no configuration at all: <code>cifp-source</code> takes a root path or a db-spec and <code>procedures</code> takes a source, so knowing where the data is is the caller's job. Here that is <code>[:cifp :release-basedir]</code>, and <code>[:cifp :db-spec]</code> is the host carrying the <code>cifp</code> schema, which is not the host the top-level <code>:db-spec</code> names.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(def context
   (-&gt; :an-config
       util.config/get-edn-file-from-env-var
       util.config/resolve-env-var-values))</code></pre></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(def src (source/files (get-in context [:cifp :release-basedir])))</code></pre></div></div><div style="margin:15px;"><div><p>PINNED, NOT <code>(t/today)</code>. A fixed date makes a re-render comparable to the last one, so a figure that moves means the data moved.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(def date (t/date &quot;2026-11-26&quot;))</code></pre></div></div><div style="margin:15px;"><div><p>The dates this source can answer for, either side of it:</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(kind/table
@@ -96,36 +96,40 @@ td, th { color: #16191c; }
  &quot;MSCAT&quot;
  &quot;PYLLE&quot;
  &quot;QUINN&quot;]
-</code></pre></div></div><div style="margin:15px;"><div><p>Drawn, which is the shape the table above describes:</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(kind/graphviz (lio/dot-str g))</code></pre></div></div><div style="margin:15px;"><div><script type="text/javascript">(function() {
+</code></pre></div></div><div style="margin:15px;"><div><p>Drawn, with each arrow labelled by the transitions that produce it. The four named routes come down their own fixes, carry all four names on the one edge out of <code>BGGLO</code> where they converge, and the two runway transitions share the arrows from <code>BDEGA</code> to <code>BRIXX</code>. The one bare arrow, <code>LOZIT</code> to <code>BDEGA</code>, belongs to no named transition.</p><p><code>edge-transitions</code> answers <code>nil</code> for a pair that is not an edge and a set for one that is, and that set can contain <code>nil</code>: an edge whose transition identifier is blank. Dropping the nils and drawing nothing when none remains is what keeps that arrow bare rather than labelled with an empty string.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(defn edge-label
+  [from to]
+  (when-let [ts (seq (remove nil? (a424/edge-transitions g from to)))]
+    (str/join &quot;,&quot; (sort ts))))</code></pre></div></div><div style="margin:15px;"><div><p>DRAWN FROM A PLAIN DIGRAPH OF THE SAME EDGES, not from <code>g</code> itself, and the reason is a rendering trap rather than a modelling one. <code>g</code> carries the transitions as an edge attribute, <code>loom.io/dot-str</code> writes every attribute it finds, and a Clojure set prints with quotes that DOT then escapes. This page hands the result to a browser inside a JavaScript template literal, which unescapes them again, so the graph silently fails to draw while the same string rendered by the <code>dot</code> binary is fine. Labels come from the function above, which reads <code>g</code>, so nothing is lost by drawing the copy.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(kind/graphviz
+ (lio/dot-str (apply lg/digraph (lg/edges g)) {:edge-label edge-label}))</code></pre></div></div><div style="margin:15px;"><div><script type="text/javascript">(function() {
   const el = document.currentScript.parentElement
   Viz.instance().then(viz => {
     try {
       const svg = viz.renderSVGElement(`digraph "graph" {
 -2131087680 -> 2020818870
-720695651 -> -2034281836
-1023555048 -> -2034281836
-160809865 -> -2034281836
--1670846416 -> 1023555048
--2034281836 -> -2131087680
-1954955445 -> 160809865
-2020818870 -> 1095804345
-1095804345 -> 109660091
-207625721 -> -2034281836
--134618151 -> 207625721
-1532567770 -> 720695651
--2131087680 [label="LOZIT"] ["label"="LOZIT","name"="LOZIT","type"="waypoint","lat"="37.899325","lon"="-122.673194"]
-720695651 [label="PYLLE"] ["label"="PYLLE","name"="PYLLE","type"="waypoint","lat"="38.542158","lon"="-122.440536"]
-1023555048 [label="MSCAT"] ["label"="MSCAT","name"="MSCAT","type"="waypoint","lat"="38.623758","lon"="-122.655617"]
-160809865 [label="JONNE"] ["label"="JONNE","name"="JONNE","type"="waypoint","lat"="38.622864","lon"="-122.884433"]
--1670846416 [label="MRRLO"] ["label"="MRRLO","name"="MRRLO","type"="waypoint","lat"="38.897547","lon"="-122.578233"]
--2034281836 [label="BGGLO"] ["label"="BGGLO","name"="BGGLO","type"="waypoint","lat"="38.224589","lon"="-122.767506"]
-1954955445 [label="MLBEC"] ["label"="MLBEC","name"="MLBEC","type"="waypoint","lat"="38.874772","lon"="-122.958989"]
-2020818870 [label="BDEGA"] ["label"="BDEGA","name"="BDEGA","type"="waypoint","lat"="37.823025","lon"="-122.592200"]
-1095804345 [label="CORKK"] ["label"="CORKK","name"="CORKK","type"="waypoint","lat"="37.733589","lon"="-122.497550"]
-207625721 [label="QUINN"] ["label"="QUINN","name"="QUINN","type"="waypoint","lat"="38.515233","lon"="-123.132597"]
--134618151 [label="AMAKR"] ["label"="AMAKR","name"="AMAKR","type"="waypoint","lat"="39.000000","lon"="-123.750000"]
-1532567770 [label="LEGGS"] ["label"="LEGGS","name"="LEGGS","type"="waypoint","lat"="39.336625","lon"="-121.095764"]
-109660091 [label="BRIXX"] ["label"="BRIXX","name"="BRIXX","type"="waypoint","lat"="37.617844","lon"="-122.374528"]
+720695651 -> -2034281836 ["label"="LEGGS"]
+1023555048 -> -2034281836 ["label"="MRRLO"]
+160809865 -> -2034281836 ["label"="MLBEC"]
+-1670846416 -> 1023555048 ["label"="MRRLO"]
+-2034281836 -> -2131087680 ["label"="AMAKR,LEGGS,MLBEC,MRRLO"]
+1954955445 -> 160809865 ["label"="MLBEC"]
+2020818870 -> 1095804345 ["label"="RW01R,RW28B"]
+1095804345 -> 109660091 ["label"="RW01R,RW28B"]
+207625721 -> -2034281836 ["label"="AMAKR"]
+-134618151 -> 207625721 ["label"="AMAKR"]
+1532567770 -> 720695651 ["label"="LEGGS"]
+-2131087680 [label="LOZIT"]
+720695651 [label="PYLLE"]
+1023555048 [label="MSCAT"]
+160809865 [label="JONNE"]
+-1670846416 [label="MRRLO"]
+-2034281836 [label="BGGLO"]
+1954955445 [label="MLBEC"]
+2020818870 [label="BDEGA"]
+1095804345 [label="CORKK"]
+207625721 [label="QUINN"]
+-134618151 [label="AMAKR"]
+1532567770 [label="LEGGS"]
+109660091 [label="BRIXX"]
 }`);
 
       el.appendChild(svg);
