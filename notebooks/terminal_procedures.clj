@@ -1,5 +1,5 @@
 (ns terminal-procedures
-  "What a CIFP cycle says about an airport's terminal procedures.
+  "An airport's terminal procedures, as published on a given date.
 
     clojure -M:procedures -m terminal-procedures"
   (:require [clojure.string :as str]
@@ -15,14 +15,26 @@
             [util.config]
             [tick.core :as t]))
 
-;; # Terminal procedures in one CIFP cycle
+^:kindly/hide-code
+(kind/hiccup
+ [:style "
+:root { --bs-body-font-size: 1.0625rem; --bs-body-color: #16191c; }
+body { line-height: 1.6; }
+.container { max-width: 52rem; }
+h1, h2, h3 { color: #0d0f11; margin-top: 2.2rem; }
+table { font-size: 0.97em; }
+td, th { color: #16191c; }
+"])
+
+;; # Terminal procedures
 ;;
-;; The FAA publishes instrument procedures every 28 days as a cycle. A
-;; **procedure** is a published route into or out of an airport: a **SID**
+;; A **procedure** is a published route into or out of an airport: a **SID**
 ;; departs, a **STAR** arrives, an **approach** lands. Each is a sequence of
 ;; **legs**, and a leg names a **fix**, which is a named point in space.
 ;;
-;; None of that requires knowing how the FAA encodes it.
+;; THE FAA REPUBLISHES ALL OF IT EVERY 28 DAYS, and procedures are added,
+;; withdrawn and renumbered between one publication and the next. So every
+;; question here takes a **date**, and the answer is what was valid that day.
 
 ;; ## What the data is a copy of
 ;;
@@ -43,13 +55,10 @@
 ;; ones the picture answers at a glance and a database does not.
 
 ;; ## Two sources, one question
-;;
-;; Every question takes a **date**. The cycle is bookkeeping; what you want to
-;; know is what was valid on some day.
 
 ;; `$AN_CONFIG` names an EDN file. The libraries read no configuration at all:
 ;; `cifp-source` takes a root path or a db-spec and `procedures` takes a
-;; source, so knowing where the cycles are is the caller's job. Here that is
+;; source, so knowing where the data is is the caller's job. Here that is
 ;; `[:cifp :release-basedir]`, and `[:cifp :db-spec]` is the host carrying the
 ;; `cifp` schema, which is not the host the top-level `:db-spec` names.
 
@@ -61,14 +70,13 @@
 (def src (source/files (get-in context [:cifp :release-basedir])))
 
 ;; PINNED, NOT `(t/today)`. A fixed date makes a re-render comparable to the
-;; last one, so a figure that moves means the data moved. Change it to ask the
-;; same questions of another cycle.
+;; last one, so a figure that moves means the data moved.
 (def date (t/date "2026-11-26"))
 
-;; The cycles this source can answer for, either side of it:
+;; The dates this source can answer for, either side of it:
 
 (kind/table
- {:column-names ["cycle" ""]
+ {:column-names ["published" ""]
   :row-vectors  (for [d (source/dates src (t/date "2026-09-01") (t/date "2027-01-01"))]
                   [(str d) (if (= d date) "this walkthrough" "")])})
 
@@ -92,10 +100,10 @@
 
 ;; ## Ask by family, not by name
 ;;
-;; A SID or STAR identifier carries a revision digit that changes between
-;; cycles: SFO published `BDEGA3` on 2021-12-02 and `BDEGA4` on 2026-11-26.
-;; Ask for the family and let the date pick the revision. Naming the ident
-;; directly works too, and throws if that exact one is not in the cycle.
+;; A SID or STAR identifier carries a revision digit, and it changes: SFO
+;; published `BDEGA3` on 2021-12-02 and `BDEGA4` on 2026-11-26. Ask for the
+;; family and let the date pick the revision. Naming the ident directly works
+;; too, and throws if that exact one was not published on that date.
 
 (def bdega-legs
   (cifp/legs src {:airport "KSFO" :procedure-prefix "BDEGA"} date))
@@ -277,9 +285,9 @@
 ;; ## How did it change?
 ;;
 ;; `history` takes the entity you are asking about and an interval, and reports
-;; the periods where the answer held, so a run of unchanged cycles collapses to
-;; one row. Over many cycles the file source parses each in turn; Postgres
-;; answers from validity ranges and is far faster.
+;; the periods where the answer held, so an unchanged stretch collapses to one
+;; row. The file source parses each publication in turn; Postgres answers from
+;; validity ranges and is far faster.
 
 (kind/table
  {:column-names ["from" "to" "procedures"]
