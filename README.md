@@ -2,8 +2,6 @@
 
 Worked examples of asking questions of aviation and geospatial data, each one a [Clay](https://scicloj.github.io/clay/) notebook whose every figure is computed when it renders.
 
-The libraries they call do the work. A notebook here implements none of it; it asks.
-
 ## Read it in a browser
 
 **[aircraft-noise.org/notebooks](https://aircraft-noise.org/notebooks/)** serves the rendered notebook, no checkout and no data needed.
