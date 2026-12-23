@@ -1,4 +1,4 @@
-(ns nb.viz
+(ns viz
   "Draw procedures on a deck.gl map and charts through Vega, in a browser the
   REPL drives.
 
@@ -64,7 +64,7 @@
 
   A REQUEST AND NOT A FACT. browjure 0.3.4 increments past a taken port, so the
   port actually bound is the one `init` returns at [:server :port], and that is
-  what a browser should be pointed at. `nb.verify` prints it."
+  what a browser should be pointed at. `verify` prints it."
   4019)
 
 

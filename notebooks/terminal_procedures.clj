@@ -1,7 +1,7 @@
-(ns nb.procedures
+(ns terminal-procedures
   "What a CIFP cycle says about an airport's terminal procedures.
 
-    clojure -M:procedures -m nb.procedures"
+    clojure -M:procedures -m terminal-procedures"
   (:require [clojure.string :as str]
             [scicloj.kindly.v4.kind :as kind]
             [arinc424.procedure :as a424]
@@ -268,7 +268,7 @@
 ;;
 ;; The same arrival over the ground, drawn with deck.gl on a muted basemap so
 ;; the procedure is the only coloured thing. `clojure -M:viz -m
-;; nb.verify` serves it live and interactively; this is a
+;; verify` serves it live and interactively; this is a
 ;; capture of it.
 
 ^:kindly/hide-code
@@ -290,7 +290,7 @@
 
 (defn -main [& _]
   ((requiring-resolve 'scicloj.clay.v2.api/make!)
-   {:source-path      "notebooks/nb/procedures.clj"
+   {:source-path      "notebooks/terminal_procedures.clj"
     :hide-ui-header   true
     :hide-info-line   true
     :format           [:html]

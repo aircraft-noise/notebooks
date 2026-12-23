@@ -18,7 +18,7 @@
  :aliases
  {;; THE PROCEDURES NOTEBOOK.
   ;;
-  ;;   clojure -M:procedures -m nb.procedures      renders to target/
+  ;;   clojure -M:procedures -m terminal-procedures    renders to target/
   ;;
   ;; `procedures` answers the questions, `cifp-source` reads a cycle from a
   ;; file or from Postgres, `arinc424` decodes a record and
@@ -49,7 +49,7 @@
   ;; shadow-cljs server and compiles: a listening port and a minute of work
   ;; that rendering a notebook has no use for.
   ;;
-  ;;   clojure -M:procedures:viz -m nb.verify
+  ;;   clojure -M:procedures:viz -m verify
   :viz {:extra-paths ["dev"]
         :extra-deps  {org.browjure/browjure {:mvn/version "0.4.5"}
                       org.browjure/deck     {:mvn/version "0.4.5"}

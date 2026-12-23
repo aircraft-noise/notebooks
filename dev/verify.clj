@@ -1,8 +1,8 @@
-(ns nb.verify
+(ns verify
   "Bring the drawing stack up and leave it serving, so a browser can be checked
   against it.
 
-  `clojure -M:viz -m nb.verify`
+  `clojure -M:viz -m verify`
 
   THIS LIVES IN THE REPOSITORY BECAUSE A COPY IN /tmp CANNOT INHERIT A FIX.
   It was a scratch script until 2026-12-21, and on the run that followed the
@@ -75,7 +75,7 @@
    [org.browjure.vega.plugin]
    [arinc424.procedure :as procedure]
    [cifp.source :as source]
-   [nb.viz :as viz]
+   [viz :as viz]
    [tick.core :as t]
    [util.config]))
 

@@ -4,6 +4,12 @@ Worked examples of asking questions of aviation and geospatial data, each one a 
 
 The libraries they call do the work. A notebook here implements none of it; it asks.
 
+## Read it in a browser
+
+**[aircraft-noise.github.io/notebooks](https://aircraft-noise.github.io/notebooks/)** serves the rendered notebook, no checkout and no data needed.
+
+That page is a committed artifact under `docs/`, re-rendered by hand, because rendering reads gigabytes of cycle files that no CI runner has. It carries the date it was rendered.
+
 ## The procedures notebook
 
 Which arrivals and approaches an airport publishes, which fixes a procedure flies through, where an arrival hands off to an approach, and how any of it changed across a year of FAA cycles.
@@ -11,7 +17,7 @@ Which arrivals and approaches an airport publishes, which fixes a procedure flie
 ![The BDEGA FOUR arrival into San Francisco](doc/bdega4.png)
 
 ```bash
-clojure -M:procedures -m nb.procedures     # writes target/nb.procedures.html
+clojure -M:procedures -m terminal-procedures     # writes target/terminal_procedures.html
 ```
 
 It opens with the FAA's own chart for the BDEGA FOUR arrival, because the data means little until you have seen what it is a copy of, and then asks the same questions of the data: what San Francisco publishes, a procedure as a graph of its fixes, a restriction read off the leg rather than the fix, where arrivals meet approaches at three airports that answer differently, and how a year of cycles changed an answer.
@@ -21,7 +27,7 @@ The questions are answered by `procedures`, whose surface is named for them rath
 ### Drawing on a map
 
 ```bash
-clojure -M:procedures:viz -m nb.verify
+clojure -M:procedures:viz -m verify
 ```
 
 Serves, waits for a browser, and draws BDEGA FOUR on a deck.gl map. It prints the port it bound; open that.
@@ -30,7 +36,7 @@ Serves, waits for a browser, and draws BDEGA FOUR on a deck.gl map. It prints th
 
 The fixes are the dark green points and the transitions the red lines. The basemap is Esri's World Light Gray Base rather than standard OpenStreetMap, so the procedure is the only colored thing on the page.
 
-The `(comment ...)` block at the top of `dev/nb/viz.clj` has the `browser/init` call to drive it from a REPL instead. `init` starts a shadow-cljs server and compiles, which is why the drawing code is behind its own alias.
+The `(comment ...)` block at the top of `dev/viz.clj` has the `browser/init` call to drive it from a REPL instead. `init` starts a shadow-cljs server and compiles, which is why the drawing code is behind its own alias.
 
 A draw reaches whoever is connected, so one issued before the page is up returns normally and reaches nobody; `@(:connected-uids bctx)` says who is listening.
 
