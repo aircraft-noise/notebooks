@@ -1,0 +1,19 @@
+;; NO EXCLUSIONS, AND THAT IS WORTH A SENTENCE SO NOBODY RE-ADDS THEM.
+;;
+;; This file once excluded the browjure, deck and vega namespaces, because the
+;; linter sees `dev/` without the `:viz` alias on the classpath, and once
+;; disabled `:unresolved-symbol` for `procedures-workbench.viz`, because
+;; `visualize` takes browser-resolved symbols as ordinary arguments and they
+;; are genuinely unbound in Clojure.
+;;
+;; Both became unnecessary when the drawing moved to `dviz/draw`, which takes a
+;; PROPS MAP rather than a form, so no browser-resolved symbol is passed
+;; unquoted anywhere. Deleting the `#_` blocks that called functions existing in
+;; no version removed the rest.
+;;
+;; THE BLANKET FORM WAS HIDING A REAL DEFECT while it lasted: turning
+;; `:unresolved-symbol` off for the namespace also silenced `draw-loi`, which
+;; was calling `visualize` with its own locals inside and could never have
+;; worked. If an exclusion is ever needed here again, name the symbols rather
+;; than switching the linter off, which costs nothing and keeps it looking.
+{}

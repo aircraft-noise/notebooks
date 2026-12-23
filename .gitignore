@@ -1,0 +1,13 @@
+.DS_Store
+/target/
+.cpcache/
+.lsp/
+.clj-kondo/.cache/
+.clj-xref/
+.nrepl-port
+
+# shadow-cljs output for the browjure UI under dev/. The bundle goes to
+# target/browjure/js, which /target/ already covers. Every JavaScript
+# dependency is a CDN global as of the browjure 0.3.x releases, so nothing
+# writes package.json, yarn.lock or node_modules.
+.shadow-cljs/

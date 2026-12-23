@@ -1,0 +1,298 @@
+(ns nb.procedures
+  "What a CIFP cycle says about an airport's terminal procedures.
+
+    clojure -M:procedures -m nb.procedures"
+  (:require [clojure.string :as str]
+            [scicloj.kindly.v4.kind :as kind]
+            [arinc424.procedure :as a424]
+            [cifp.source :as cifp]
+            [procedures.airport :as airport]
+            [procedures.junction :as junction]
+            [procedures.source :as source]
+            [loom.alg :as alg]
+            [loom.graph :as lg]
+            [loom.io :as lio]
+            [util.config]
+            [tick.core :as t]))
+
+;; # Terminal procedures in one CIFP cycle
+;;
+;; The FAA publishes instrument procedures every 28 days as a cycle. A
+;; **procedure** is a published route into or out of an airport: a **SID**
+;; departs, a **STAR** arrives, an **approach** lands. Each is a sequence of
+;; **legs**, and a leg names a **fix**, which is a named point in space.
+;;
+;; None of that requires knowing how the FAA encodes it.
+
+;; ## What the data is a copy of
+;;
+;; This is the chart a pilot flies: the BDEGA FOUR arrival into San Francisco,
+;; as the FAA publishes it.
+
+^:kindly/hide-code
+(kind/image (javax.imageio.ImageIO/read (java.io.File. "doc/bdega4-chart.png")))
+
+;; Everything this notebook computes is on it. Four named routes in from
+;; `AMAKR`, `LEGGS`, `MLBEC` and `MRRLO` converge at `BGGLO` and run as one
+;; down through `LOZIT`, `BDEGA` and `CORKK` to `BRIXX`. Beside `LOZIT` are two
+;; numbers, `16000` over `14000`, which is a block to stay between. Beside
+;; `MLBEC` is `FL290`, a flight level rather than a height above sea level.
+;; Beside `BDEGA` is `13000` with a bar under it, meaning at or below.
+;;
+;; CIFP is that chart as data, one line per leg. The questions below are the
+;; ones the picture answers at a glance and a database does not.
+
+;; ## Two sources, one question
+;;
+;; Every question takes a **date**. The cycle is bookkeeping; what you want to
+;; know is what was valid on some day.
+
+;; `$AN_CONFIG` names an EDN file. The libraries read no configuration at all:
+;; `cifp-source` takes a root path or a db-spec and `procedures` takes a
+;; source, so knowing where the cycles are is the caller's job. Here that is
+;; `[:cifp :release-basedir]`, and `[:cifp :db-spec]` is the host carrying the
+;; `cifp` schema, which is not the host the top-level `:db-spec` names.
+
+(def context
+  (-> :an-config
+      util.config/get-edn-file-from-env-var
+      util.config/resolve-env-var-values))
+
+(def src (source/files (get-in context [:cifp :release-basedir])))
+
+;; PINNED, NOT `(t/today)`. A fixed date makes a re-render comparable to the
+;; last one, so a figure that moves means the data moved. Change it to ask the
+;; same questions of another cycle.
+(def date (t/date "2026-11-26"))
+
+;; The cycles this source can answer for, either side of it:
+
+(kind/table
+ {:column-names ["cycle" ""]
+  :row-vectors  (for [d (source/dates src (t/date "2026-09-01") (t/date "2027-01-01"))]
+                  [(str d) (if (= d date) "this walkthrough" "")])})
+
+;; The other source is Postgres, and nothing downstream knows which it was
+;; handed:
+;;
+;; ```clojure
+;; (def src (source/database (-> context :cifp :db-spec)))   ; needs -M:db
+;; ```
+
+;; ## What SFO publishes
+
+(def legs (cifp/legs src {:airport "KSFO"} date))
+
+(def katl-legs (cifp/legs src {:airport "KATL"} date))
+
+(kind/table
+ {:column-names ["procedure" "type"]
+  :row-vectors  (map (juxt :procedure/ident #(name (:procedure/kind %)))
+                     (airport/publishes src "KSFO" date))})
+
+;; ## Ask by family, not by name
+;;
+;; A SID or STAR identifier carries a revision digit that changes between
+;; cycles: SFO published `BDEGA3` on 2021-12-02 and `BDEGA4` on 2026-11-26.
+;; Ask for the family and let the date pick the revision. Naming the ident
+;; directly works too, and throws if that exact one is not in the cycle.
+
+(def bdega-legs
+  (cifp/legs src {:airport "KSFO" :procedure-prefix "BDEGA"} date))
+
+(vec (keys (airport/revisions src "KSFO" date "BDEGA")))
+
+;; ## A procedure as a graph
+;;
+;; A leg names its fix by identifier only, so a graph built from legs alone has
+;; the right shape and nil coordinates. The reference index carries the
+;; positions and names.
+
+(def g
+  (a424/graph-from bdega-legs
+                        (cifp/reference-index src bdega-legs date)))
+
+(vec (sort (a424/waypoints g)))
+
+;; Drawn, which is the shape the table above describes:
+
+(kind/graphviz (lio/dot-str g))
+
+;; A node carries what a fix has, and none of it differs by route:
+
+(a424/get-waypoint-attrs g "BGGLO")
+
+;; A restriction does differ by route, so it belongs to the leg and is read
+;; from the leg. The key is `[transition sequence fix]`, which identifies a leg
+;; where the fix does not: Atlanta's `I26R` crosses `BAMBU` at or above 5,000
+;; arriving via `HAINZ` and at or above 4,000 via `ZELOW`, both published and
+;; both true, so no single value on `BAMBU` could be either.
+
+(kind/table
+ {:column-names ["transition" "seq" "fix" "description" "altitude" "datum" "second bound" "speed"]
+  :row-vectors  (for [[[trans sq fix] v] (sort-by (comp second key)
+                                                  (a424/leg-restrictions bdega-legs))]
+                  [(or trans "") sq fix
+                   (:alt-description v)
+                   (str (:alt-feet v)) (str (name (or (:alt-datum v) "")))
+                   (str (:alt2-feet v)) (str (:speed v))])})
+
+;; **Read the description before the altitude.** It is ARINC 424 5.29's code
+;; for what the number means: `+` at or above, `-` at or below, `B` a block
+;; between the two bounds. `LOZIT` above is a block between 16,000 and 14,000
+;; rather than a restriction at 16,000, and blocks are common rather than
+;; exceptional.
+;;
+;; The datum matters for the same reason. A **flight level** is a pressure
+;; altitude on the 29.92 inHg setting, so above the transition altitude it is a
+;; different height from a true altitude reading the same number. Those two
+;; kinds appear in one table above and are not interchangeable.
+;;
+;; Nothing here is converted: altitudes are feet, speeds knots, positions
+;; degrees, as published.
+
+;; ## Graph queries
+
+(kind/table
+ {:column-names ["" "fixes"]
+  :row-vectors  [["entered at" (str/join ", " (sort (a424/entry-waypoints g)))]
+                 ["left at"    (str/join ", " (sort (a424/exit-waypoints g)))]]})
+
+;; The disjoint paths are the shape of the thing: four transitions funnelling
+;; into one common segment, which is what an arrival is.
+
+(kind/table
+ {:column-names ["path"]
+  :row-vectors  (map (fn [p] [(str/join " -> " p)])
+                     (a424/enumerate-disjoint-paths g))})
+
+;; A **hold** is a published racetrack a flight can be told to fly at a fix.
+;; `add-holds` draws one as a transition from a fix to itself, so a hold is a
+;; self-loop rather than a separate thing to look up.
+
+(defn- holding-fixes
+  "The fixes `graph` publishes a hold at."
+  [graph]
+  (let [held (a424/add-holds graph)]
+    (filter #(contains? (set (a424/waypoint-successors held %)) %)
+            (sort (a424/waypoints held)))))
+
+(kind/table
+ {:column-names ["airport" "arrivals" "publishing a hold" "fixes held at"]
+  :row-vectors  (for [[ap ls] [["KSFO" legs] ["KATL" katl-legs]]]
+                  (let [stars (airport/publishes src ap date :arrival)
+                        held  (for [{:procedure/keys [ident]} stars
+                                    :let [hs (holding-fixes (a424/graph ls ap ident))]
+                                    :when (seq hs)]
+                                [ident hs])]
+                    [ap (count stars) (count held)
+                     (if (seq held)
+                       (str/join ", " (distinct (mapcat second held)))
+                       "none")]))})
+
+;; It is an ordinary loom digraph, so loom's own functions work on it:
+
+(vec (alg/shortest-path g "LEGGS" "BRIXX"))
+
+(lg/successors g "BGGLO")
+
+;; ## Where an arrival meets an approach
+;;
+;; A STAR and an approach are published separately, and a flight joins one to
+;; the other at a shared fix.
+
+(def ksfo-joins (junction/junctions src "KSFO" date))
+
+(kind/table
+ {:column-names ["arrival" "approach" "fix" "kind of fix"]
+  :row-vectors  (map (fn [j] [(:from/ident j) (:to/ident j) (:fix/ident j)
+                              (name (:fix/kind j))])
+                     (take 5 ksfo-joins))})
+
+;; A pair can meet at more than one fix. No SFO pair does, so every row above
+;; is one pair. Atlanta's joins outnumber its pairs, which is what that looks
+;; like:
+
+(def katl-joins (junction/junctions src "KATL" date))
+
+;; A shared fix is not always a waypoint. A **VHF navaid** is a published place
+;; too, and procedures meet at those as readily. Neither of the airports above
+;; shows it; New York does, where nine of ten junctions are at a navaid:
+
+(kind/table
+ {:column-names ["airport" "waypoint" "vhf" "other"]
+  :row-vectors  (for [ap ["KSFO" "KATL" "KJFK"]]
+                  (let [f (frequencies (map :fix/kind (junction/junctions src ap date)))]
+                    [ap
+                     (get f :waypoint 0)
+                     (get f :vhf 0)
+                     (reduce + 0 (vals (dissoc f :waypoint :vhf)))]))})
+
+(kind/table
+ {:column-names ["airport" "joins" "distinct pairs" "most fixes one pair shares"]
+  :row-vectors  (for [[ap js] [["KSFO" ksfo-joins] ["KATL" katl-joins]]]
+                  [ap
+                   (count js)
+                   (count (distinct (map (juxt :from/ident :to/ident) js)))
+                   (apply max (map count (vals (group-by (juxt :from/ident :to/ident) js))))])})
+
+;; The pairs that meet more than once:
+
+(kind/table
+ {:column-names ["arrival" "approach" "fixes"]
+  :row-vectors  (->> katl-joins
+                     (group-by (juxt :from/ident :to/ident))
+                     (filter (fn [[_ es]] (> (count es) 1)))
+                     (map (fn [[[from to] es]]
+                            [from to (str/join ", " (map :fix/ident es))])))})
+
+;; ### An empty answer is still an answer
+;;
+;; O'Hare publishes no joins at all, and that is correct rather than a fault:
+;; its arrivals end where its approaches do not begin, because the handoff
+;; there is by radar vector rather than at a published fix.
+
+(def kord-legs (cifp/legs src {:airport "KORD"} date))
+
+(let [arrivals   (airport/procedures src "KORD" date :arrival)
+      approaches (airport/procedures src "KORD" date :approach)]
+  (kind/table
+   {:column-names ["" "fixes"]
+    :row-vectors  [["arrivals end at"
+                    (str/join ", " (sort (distinct (mapcat :procedure/exits (vals arrivals)))))]
+                   ["approaches begin at"
+                    (str/join ", " (sort (distinct (mapcat :procedure/entries (vals approaches)))))]
+                   ["junctions" (str (count (junction/junctions src "KORD" date)))]]}))
+
+;; ## On a map
+;;
+;; The same arrival over the ground, drawn with deck.gl on a muted basemap so
+;; the procedure is the only coloured thing. `clojure -M:viz -m
+;; nb.verify` serves it live and interactively; this is a
+;; capture of it.
+
+^:kindly/hide-code
+(kind/image (javax.imageio.ImageIO/read (java.io.File. "doc/bdega4-map.png")))
+
+;; ## How did it change?
+;;
+;; `history` takes the entity you are asking about and an interval, and reports
+;; the periods where the answer held, so a run of unchanged cycles collapses to
+;; one row. Over many cycles the file source parses each in turn; Postgres
+;; answers from validity ranges and is far faster.
+
+(kind/table
+ {:column-names ["from" "to" "procedures"]
+  :row-vectors  (map (fn [{:keys [from to value]}]
+                       [(str from) (str to) (str/join ", " (sort value))])
+                     (cifp/history src :legs {:airport "KSFO" :procedure-prefix "BDEGA"}
+                                     (t/date "2026-01-01") (t/date "2027-01-01")))})
+
+(defn -main [& _]
+  ((requiring-resolve 'scicloj.clay.v2.api/make!)
+   {:source-path      "notebooks/nb/procedures.clj"
+    :hide-ui-header   true
+    :hide-info-line   true
+    :format           [:html]
+    :base-target-path "target"
+    :browse           false}))
