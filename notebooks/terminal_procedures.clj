@@ -125,19 +125,23 @@ td, th { color: #16191c; }
 ;; Drawn, with each arrow labelled by the transitions that produce it. The
 ;; four named routes come down their own fixes, carry all four names on the
 ;; one edge out of `BGGLO` where they converge, and the two runway
-;; transitions share the arrows from `BDEGA` to `BRIXX`. The one bare arrow,
-;; `LOZIT` to `BDEGA`, belongs to no named transition.
+;; transitions share the arrows from `BDEGA` to `BRIXX`. Between them,
+;; `LOZIT` to `BDEGA` is labelled `common`.
 ;;
-;; `edge-transitions` answers `nil` for a pair that is not an edge and a set
-;; for one that is, and that set can contain `nil`: an edge whose transition
-;; identifier is blank. Dropping the nils and drawing nothing when none
-;; remains is what keeps that arrow bare rather than labelled with an empty
-;; string.
+;; **`common` MEANS EVERY TRANSITION, NOT NONE.** 424 leaves the transition
+;; identifier blank on a leg flown whichever transition was used, and
+;; `edge-transitions` reports that as `nil` INSIDE the set rather than as an
+;; empty set: `#{nil}` is an edge belonging to all of them. The paths below
+;; are the check, since each of the four reaches `BRIXX` through that edge.
+;;
+;; A pair that is not an edge answers `nil` instead of a set, which is the
+;; other thing `nil` means here and the reason the two cases are read apart.
 
 (defn edge-label
   [from to]
-  (when-let [ts (seq (remove nil? (a424/edge-transitions g from to)))]
-    (str/join "," (sort ts))))
+  (when-let [ts (a424/edge-transitions g from to)]
+    (str/join "," (cond-> (vec (sort (remove nil? ts)))
+                    (contains? ts nil) (conj "common")))))
 
 ;; DRAWN FROM A PLAIN DIGRAPH OF THE SAME EDGES, not from `g` itself, and the
 ;; reason is a rendering trap rather than a modelling one. `g` carries the
@@ -150,6 +154,13 @@ td, th { color: #16191c; }
 
 (kind/graphviz
  (lio/dot-str (apply lg/digraph (lg/edges g)) {:edge-label edge-label}))
+
+;; Each named transition's route to the end, which is what `common` asserts:
+
+(kind/table
+ {:column-names ["transition" "path to BRIXX"]
+  :row-vectors  (for [e ["AMAKR" "LEGGS" "MLBEC" "MRRLO"]]
+                  [e (str/join " " (alg/bf-path g e "BRIXX"))])})
 
 ;; A node carries what a fix has, and none of it differs by route:
 

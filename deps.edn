@@ -27,25 +27,28 @@
   :procedures
   {:extra-paths ["notebooks"]
    :extra-deps  {org.scicloj/clay                      {:mvn/version "2.0.24"}
-                 org.aircraft-noise/procedures         {:mvn/version "0.2.1"}
-                 org.aircraft-noise/cifp-source        {:mvn/version "0.1.6"}
-                 org.aircraft-noise/cifp-conform       {:mvn/version "0.1.6"}
+                 org.aircraft-noise/procedures         {:mvn/version "0.2.2"}
+                 org.aircraft-noise/cifp-source        {:mvn/version "0.1.9"}
+                 org.aircraft-noise/cifp-conform       {:mvn/version "0.1.9"}
                  ;; ARINC424 IS PINNED AT THE TOP so the version these figures
                  ;; were produced on is readable here instead of emergent, and
                  ;; all three artifacts of that release are named because they
                  ;; share a version upstream: pinning two and letting
                  ;; `arinc424-cycle` arrive transitively left it a minor behind
                  ;; the other two until cifp-source 0.1.6 declared 0.42.0.
-                 ;; 0.43.0 IS PINNED AHEAD OF WHAT THE CHAIN DECLARES, which is 0.42.0 in
-                 ;; both `procedures` 0.2.1 and `cifp-source` 0.1.6. It adds
-                 ;; `edge-transitions`, which the graph drawing below labels its
-                 ;; edges with; neither library calls it, and the graph is
-                 ;; unchanged at 13 nodes and 12 edges for BDEGA FOUR, measured
-                 ;; before pinning. A declared version is a floor a direct pin
-                 ;; overrides, so this needs no release from either of them.
-                 org.aircraft-noise/arinc424           {:mvn/version "0.43.0"}
-                 org.aircraft-noise/arinc424-procedure {:mvn/version "0.43.0"}
-                 org.aircraft-noise/arinc424-cycle     {:mvn/version "0.43.0"}
+                 ;; ALL THREE ARE NAMED BECAUSE THEY SHARE A VERSION UPSTREAM, and pinning a
+                 ;; subset is how they get out of step: naming two and letting
+                 ;; `arinc424-cycle` arrive transitively once left it a minor
+                 ;; behind. That is a standing property of the chain rather than
+                 ;; something a release cured, since any release moving ahead of
+                 ;; what the one below it declares splits them again.
+                 ;;
+                 ;; `procedures` 0.2.2 and `cifp-source` 0.1.9 both declare
+                 ;; 0.45.0, so these pins ask for what every POM in the chain
+                 ;; asks for.
+                 org.aircraft-noise/arinc424           {:mvn/version "0.45.0"}
+                 org.aircraft-noise/arinc424-procedure {:mvn/version "0.45.0"}
+                 org.aircraft-noise/arinc424-cycle     {:mvn/version "0.45.0"}
                  com.dcj/util-config                   {:mvn/version "1.1.1"}
                  tick/tick                             {:mvn/version "1.0"}
                  aysylu/loom {:mvn/version "1.2.4"

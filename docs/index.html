@@ -96,16 +96,17 @@ td, th { color: #16191c; }
  &quot;MSCAT&quot;
  &quot;PYLLE&quot;
  &quot;QUINN&quot;]
-</code></pre></div></div><div style="margin:15px;"><div><p>Drawn, with each arrow labelled by the transitions that produce it. The four named routes come down their own fixes, carry all four names on the one edge out of <code>BGGLO</code> where they converge, and the two runway transitions share the arrows from <code>BDEGA</code> to <code>BRIXX</code>. The one bare arrow, <code>LOZIT</code> to <code>BDEGA</code>, belongs to no named transition.</p><p><code>edge-transitions</code> answers <code>nil</code> for a pair that is not an edge and a set for one that is, and that set can contain <code>nil</code>: an edge whose transition identifier is blank. Dropping the nils and drawing nothing when none remains is what keeps that arrow bare rather than labelled with an empty string.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(defn edge-label
+</code></pre></div></div><div style="margin:15px;"><div><p>Drawn, with each arrow labelled by the transitions that produce it. The four named routes come down their own fixes, carry all four names on the one edge out of <code>BGGLO</code> where they converge, and the two runway transitions share the arrows from <code>BDEGA</code> to <code>BRIXX</code>. Between them, <code>LOZIT</code> to <code>BDEGA</code> is labelled <code>common</code>.</p><p><strong><code>common</code> MEANS EVERY TRANSITION, NOT NONE.</strong> 424 leaves the transition identifier blank on a leg flown whichever transition was used, and <code>edge-transitions</code> reports that as <code>nil</code> INSIDE the set rather than as an empty set: <code>#{nil}</code> is an edge belonging to all of them. The paths below are the check, since each of the four reaches <code>BRIXX</code> through that edge.</p><p>A pair that is not an edge answers <code>nil</code> instead of a set, which is the other thing <code>nil</code> means here and the reason the two cases are read apart.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(defn edge-label
   [from to]
-  (when-let [ts (seq (remove nil? (a424/edge-transitions g from to)))]
-    (str/join &quot;,&quot; (sort ts))))</code></pre></div></div><div style="margin:15px;"><div><p>DRAWN FROM A PLAIN DIGRAPH OF THE SAME EDGES, not from <code>g</code> itself, and the reason is a rendering trap rather than a modelling one. <code>g</code> carries the transitions as an edge attribute, <code>loom.io/dot-str</code> writes every attribute it finds, and a Clojure set prints with quotes that DOT then escapes. This page hands the result to a browser inside a JavaScript template literal, which unescapes them again, so the graph silently fails to draw while the same string rendered by the <code>dot</code> binary is fine. Labels come from the function above, which reads <code>g</code>, so nothing is lost by drawing the copy.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(kind/graphviz
+  (when-let [ts (a424/edge-transitions g from to)]
+    (str/join &quot;,&quot; (cond-&gt; (vec (sort (remove nil? ts)))
+                    (contains? ts nil) (conj &quot;common&quot;)))))</code></pre></div></div><div style="margin:15px;"><div><p>DRAWN FROM A PLAIN DIGRAPH OF THE SAME EDGES, not from <code>g</code> itself, and the reason is a rendering trap rather than a modelling one. <code>g</code> carries the transitions as an edge attribute, <code>loom.io/dot-str</code> writes every attribute it finds, and a Clojure set prints with quotes that DOT then escapes. This page hands the result to a browser inside a JavaScript template literal, which unescapes them again, so the graph silently fails to draw while the same string rendered by the <code>dot</code> binary is fine. Labels come from the function above, which reads <code>g</code>, so nothing is lost by drawing the copy.</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(kind/graphviz
  (lio/dot-str (apply lg/digraph (lg/edges g)) {:edge-label edge-label}))</code></pre></div></div><div style="margin:15px;"><div><script type="text/javascript">(function() {
   const el = document.currentScript.parentElement
   Viz.instance().then(viz => {
     try {
       const svg = viz.renderSVGElement(`digraph "graph" {
--2131087680 -> 2020818870
+-2131087680 -> 2020818870 ["label"="common"]
 720695651 -> -2034281836 ["label"="LEGGS"]
 1023555048 -> -2034281836 ["label"="MRRLO"]
 160809865 -> -2034281836 ["label"="MLBEC"]
@@ -137,7 +138,10 @@ td, th { color: #16191c; }
      console.error(e);
    }
   })})
-();</script></div></div><div style="margin:15px;"><div><p>A node carries what a fix has, and none of it differs by route:</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(a424/get-waypoint-attrs g &quot;BGGLO&quot;)</code></pre></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure printed-clojure">{:label &quot;BGGLO&quot;,
+();</script></div></div><div style="margin:15px;"><div><p>Each named transition's route to the end, which is what <code>common</code> asserts:</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(kind/table
+ {:column-names [&quot;transition&quot; &quot;path to BRIXX&quot;]
+  :row-vectors  (for [e [&quot;AMAKR&quot; &quot;LEGGS&quot; &quot;MLBEC&quot; &quot;MRRLO&quot;]]
+                  [e (str/join &quot; &quot; (alg/bf-path g e &quot;BRIXX&quot;))])})</code></pre></div></div><div style="margin:15px;"><table class="table table-hover table-responsive clay-table"><thead><tr><th>transition</th><th>path to BRIXX</th></tr></thead><tbody><tr><td>AMAKR</td><td>AMAKR QUINN BGGLO LOZIT BDEGA CORKK BRIXX</td></tr><tr><td>LEGGS</td><td>LEGGS PYLLE BGGLO LOZIT BDEGA CORKK BRIXX</td></tr><tr><td>MLBEC</td><td>MLBEC JONNE BGGLO LOZIT BDEGA CORKK BRIXX</td></tr><tr><td>MRRLO</td><td>MRRLO MSCAT BGGLO LOZIT BDEGA CORKK BRIXX</td></tr></tbody></table></div><div style="margin:15px;"><div><p>A node carries what a fix has, and none of it differs by route:</p></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure source-clojure bg-light">(a424/get-waypoint-attrs g &quot;BGGLO&quot;)</code></pre></div></div><div style="margin:15px;"><div><pre><code class="sourceCode language-clojure printed-clojure">{:label &quot;BGGLO&quot;,
  :name &quot;BGGLO&quot;,
  :type :waypoint,
  :lat 38.224589M,
